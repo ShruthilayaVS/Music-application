@@ -1,0 +1,47 @@
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import React, { createContext, useEffect, useState } from "react";
+import { __AUTH } from "../backend/firebaseconfig";
+import toast from "react-hot-toast";
+
+export let AuthUserContext = createContext(null);
+
+const AuthContextApi = ({ children }) => {
+  const [authUser, setAuthUser] = useState(null); // ✅ start as null
+  const [loading, setLoading] = useState(true);   // ✅ add loading state
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(__AUTH, (userInfo) => {
+      if (userInfo?.emailVerified === true) {
+        window.localStorage.setItem("UserToken", userInfo?.accessToken);
+        setAuthUser(userInfo);
+      } else {
+        setAuthUser(null);
+        window.localStorage.removeItem("UserToken");
+      }
+      setLoading(false); // ✅ finish loading after check
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const logout = async () => {
+    try {
+      await signOut(__AUTH);
+      window.localStorage.removeItem("UserToken");
+      toast.success("Logout Successfully");
+      setTimeout(() => {
+        window.location.assign("/");
+      }, 1000);
+    } catch (error) {
+      toast.error(error.code.slice(5));
+    }
+  };
+
+  return (
+    <AuthUserContext.Provider value={{ authUser, logout, loading }}>
+      {children}
+    </AuthUserContext.Provider>
+  );
+};
+
+export default AuthContextApi;
